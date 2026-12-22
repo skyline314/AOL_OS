@@ -26,6 +26,37 @@ Dibuat untuk kernel **7.0.0** di x86-64. Di kernel tanpa syscall ini, program la
 6. Kalau quantum habis duluan, proses dikirimi `SIGSTOP`.
 7. Scheduler memastikan status proses dengan `waitpid`, lalu mencatat slice.
 
+### Flowchart
+
+```mermaid
+flowchart TD
+    subgraph US["User space: timeshare_sim.c"]
+        A["Baca input, fork N child<br/>(tiap child SIGSTOP)"] --> B{"Semua proses selesai?"}
+        B -- "Ya" --> Z["Cetak Gantt chart dan statistik"]
+        B -- "Tidak" --> C["Pilih proses berikutnya (Round-Robin)"]
+        C --> D{"Sisa burst <= quantum?"}
+        D -- "Ya" --> E["q = quantum + 1"]
+        D -- "Tidak" --> F["q = quantum"]
+        E --> G["syscall 548 (proc_id, pid, q, &res)"]
+        F --> G
+        W["waitpid: cek status proses"] --> X["Catat slice,<br/>tandai selesai jika exit"]
+        X --> B
+    end
+    subgraph KS["Kernel: sys_timeshare"]
+        H["Validasi argumen dan PID"] --> I["Nyalakan hrtimer, kirim SIGCONT"]
+        I --> J["Tidur, cek tiap 5 ms<br/>sampai timer habis atau child exit"]
+        J --> K{"Child sudah exit?"}
+        K -- "Ya" --> L["status = FINISHED"]
+        K -- "Tidak" --> M["Kirim SIGSTOP<br/>status = PREEMPTED"]
+        L --> N["copy_to_user"]
+        M --> N
+    end
+    G --> H
+    N --> W
+```
+
+Jika syscall gagal (argumen salah, PID tidak ditemukan, tidak berizin, atau terputus signal), program berhenti dan membunuh child yang tersisa.
+
 ### Kenapa slice terakhir dapat tambahan 1 detik
 
 Child bekerja berdasarkan *CPU time*, sedangkan quantum diukur dalam *wall time*. Selalu ada beberapa milidetik yang hilang untuk dispatch. Tanpa toleransi, proses dengan burst 4 detik dan quantum 2 detik belum selesai setelah dua giliran dan butuh giliran ketiga yang isinya hanya beberapa milidetik.
