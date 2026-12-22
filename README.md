@@ -1,58 +1,91 @@
-# Time-Sharing Simulator dengan Custom System Call (COMP6697001 - AOL)
+# Simulasi Time-Sharing dengan System Call #548
 
-Round-Robin time-sharing: **user-space** (fork + penjadwal) memanggil **syscall #548**
-`timeshare_dispatch`; **kernel** menjalankan satu time slice dengan **hrtimer** (timer)
-dan **SIGCONT/SIGSTOP** (signal).
+AOL Case Study, Operating Systems (COMP6697001)
+
+Program ini menjalankan Round-Robin di Linux. Giliran proses diatur di user space, tetapi setiap time slice dieksekusi oleh kernel lewat system call buatan sendiri, `timeshare_dispatch` (nomor 548). Di dalamnya, sebuah `hrtimer` menghitung quantum, lalu `SIGCONT` dan `SIGSTOP` menjalankan dan menghentikan proses.
+
+Dibuat untuk kernel **7.0.0** di x86-64. Di kernel tanpa syscall ini, program langsung berhenti dengan pesan `ENOSYS`.
 
 ## Isi folder
+
 | File | Fungsi |
 |---|---|
-| `kernel/sys_timeshare.c` | implementasi syscall (kernel space) |
-| `kernel/Makefile` | `obj-y := sys_timeshare.o` |
-| `kernel/kernel_changes.patch` | diff ke source kernel 6.8.12 (Kbuild, syscalls.h, syscall_64.tbl) |
-| `timeshare_sim.c` | program user-space (penjadwal Round-Robin) |
-| `setup_kernel.sh` | otomatis: download, patch, config, build, install kernel |
-| `run_tests.sh` | 4 skenario uji + bukti dmesg, log di `test_logs/` |
-| `Makefile` | `make` (compile), `make test`, `make package` (zip) |
+| `timeshare_sim.c` | Scheduler di user space: `fork`, urutan Round-Robin, Gantt chart, statistik |
+| `kernel_changes.patch` | Semua perubahan kernel. Versi syscall di sinilah yang di-build |
+| `sys_timeshare.c` | Salinan sumber syscall supaya gampang dibaca |
+| `Makefile` | Makefile untuk folder `timeshare_sys/` di source kernel (bukan untuk simulator) |
+| `run_tests.sh` | Skenario uji, log disimpan di `test_logs/` |
 
-## Langkah
-1. **VM**: disk >= 40 GB, RAM >= 4 GB. Ambil *snapshot* VirtualBox dulu.
-2. Salin folder ini ke VM (mis. `~/os_project`), lalu:
-   ```bash
-   cd ~/os_project
-   chmod +x *.sh
-   ./setup_kernel.sh        # 30-90 menit. Kalau terputus, jalankan lagi (aman diulang)
-   sudo reboot
-   ```
-3. Setelah reboot: `uname -r` harus `6.8.12-timeshare` (rekam ini untuk video).
-4. ```bash
-   cd ~/os_project && make && ./run_tests.sh      # semua harus [PASS]
-   ```
-5. Demo manual (video): terminal 1 `sudo dmesg -w | grep KERNEL-TS`,
-   terminal 2 `./timeshare_sim` -> input `3 2 5 3 7` (jumlah, quantum, burst P1..P3).
-6. `sudo apt install zip && make package` -> `TimeShare_Submission.zip`; tambahkan video / link OneDrive.
-7. Kalau kernel baru gagal boot: pilih kernel lama di GRUB (Advanced options).
+## Cara kerja satu time slice
 
-## Susunan video (5-10 menit)
-| Menit | Isi | Rubrik |
-|---|---|---|
-| 0:00-1:00 | `uname -r`, `cat /etc/os-release`, `gcc --version` | Install OS (30%) |
-| 1:00-2:30 | tunjukkan 5 perubahan di source kernel (`grep -n timeshare Kbuild ...tbl ...syscalls.h`) | Integrasi syscall |
-| 2:30-5:30 | walk-through `sys_timeshare.c` (alur di bawah) | Penjelasan (30%) |
-| 5:30-7:00 | walk-through `timeshare_sim.c`: fork+SIGSTOP, loop RR, `waitpid` | Penjelasan |
-| 7:00-9:30 | demo `3 2 5 3 7` + `dmesg -w`, lalu `./run_tests.sh` | Program (40%) |
+1. Scheduler memilih proses berikutnya yang belum selesai.
+2. Ia memanggil syscall 548 dengan PID dan quantum.
+3. Kernel memastikan PID itu child si pemanggil (atau pemanggil punya `CAP_KILL`).
+4. Kernel menyalakan `hrtimer` dan mengirim `SIGCONT`.
+5. Kernel tidur, dan tiap 5 ms mengecek apakah proses sudah exit.
+6. Kalau quantum habis duluan, proses dikirimi `SIGSTOP`.
+7. Scheduler memastikan status proses dengan `waitpid`, lalu mencatat slice.
 
-## Alur yang harus bisa dijelaskan
-`syscall(548, ...)` -> nomor 548 di `syscall_64.tbl` -> `SYSCALL_DEFINE4` (4 argumen) ->
-`pid_task` di bawah `rcu_read_lock` + `get_task_struct` -> cek child/`CAP_KILL` ->
-`hrtimer_start` + `SIGCONT` -> tidur di wait queue (`wait_event_interruptible_timeout`) ->
-callback hrtimer (hardirq: hanya set flag + wake) -> `SIGSTOP` dikirim dari process context ->
-`copy_to_user` mengembalikan `struct ts_result`.
+### Kenapa slice terakhir dapat tambahan 1 detik
 
-Pertanyaan yang mungkin muncul:
-- Kenapa callback tidak langsung `send_sig`? Callback jalan di hardirq context; kerja berat/berpotensi blocking dihindari, cukup tandai + bangunkan.
-- Kenapa polling 5 ms? Exit-nya proses target tidak membangunkan wait queue kita.
-- Kenapa `copy_to_user`? Pointer `__user` tidak boleh diakses langsung (bisa invalid/tidak dipetakan).
-- Kenapa cek `real_parent`? Tanpa itu user biasa bisa men-SIGSTOP proses siapa pun.
-- Kenapa status diambil dari `waitpid`? Itu sumber kebenaran status proses; kernel bisa kalah balapan di batas quantum.
-- Kasus burst = kelipatan quantum: timer menang tipis, jadi ada slice terakhir ~0 ms. Itu perilaku Round-Robin yang wajar.
+Child bekerja berdasarkan *CPU time*, sedangkan quantum diukur dalam *wall time*. Selalu ada beberapa milidetik yang hilang untuk dispatch. Tanpa toleransi, proses dengan burst 4 detik dan quantum 2 detik belum selesai setelah dua giliran dan butuh giliran ketiga yang isinya hanya beberapa milidetik.
+
+Karena itu, kalau sisa burst sudah muat dalam satu quantum, scheduler meminta `quantum + 1`. Proses tetap exit begitu pekerjaannya selesai, dan syscall langsung kembali. Di `dmesg`, slice terakhir akan tertulis dengan quantum yang lebih besar 1 detik.
+
+## Build kernel
+
+Jalankan di VM, dan ambil snapshot dulu. Dari folder source kernel 7.0.0:
+
+```bash
+patch -p1 < /path/ke/kernel_changes.patch
+cp /boot/config-$(uname -r) .config
+scripts/config --set-str LOCALVERSION "-timeshare"
+scripts/config --disable SYSTEM_TRUSTED_KEYS --disable SYSTEM_REVOCATION_KEYS
+make olddefconfig
+make -j$(nproc)
+sudo make modules_install
+sudo make install
+sudo reboot
+```
+
+Setelah reboot, cek versinya:
+
+```bash
+uname -r    # 7.0.0-timeshare
+```
+
+## Menjalankan simulator
+
+```bash
+gcc -Wall -Wextra -O2 -o timeshare_sim timeshare_sim.c
+./timeshare_sim
+```
+
+Program meminta jumlah proses (1-10), time quantum dalam detik, lalu burst time tiap proses (1-60 detik). Tidak perlu `sudo`.
+
+Contoh input untuk demo: 3 proses, quantum 2, burst 5, 3, dan 7. Hasilnya 9 context switch.
+
+Untuk melihat jejak di kernel:
+
+```bash
+sudo dmesg | grep KERNEL-TS
+```
+
+## Menguji
+
+Compile ulang dulu, baru jalankan tesnya:
+
+```bash
+gcc -Wall -Wextra -O2 -o timeshare_sim timeshare_sim.c
+./run_tests.sh
+```
+
+| Skenario | Quantum | Burst | Context switch yang diharapkan |
+|---|---|---|---|
+| Burst lebih besar dari quantum | 2 | 3 | 2 |
+| Burst lebih kecil dari quantum | 3 | 1 | 1 |
+| Tiga proses (demo utama) | 2 | 5, 3, 7 | 9 |
+| Burst kelipatan quantum | 2 | 4 | 2 |
+| Dua proses, quantum 1 | 1 | 2, 3 | 5 |
+
+Script juga mencocokkan jumlah `DISPATCH` di `dmesg` dengan jumlah context switch. Kalau `dmesg` tidak bisa dibaca, pengecekan ini dilewati dan output menampilkan `dmesg dispatch=-1`.
