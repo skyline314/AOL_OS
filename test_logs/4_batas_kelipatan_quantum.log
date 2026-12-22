@@ -1,0 +1,37 @@
+====================================================
+   SIMULASI TIME-SHARING OS (KERNEL SYSCALL #548)
+====================================================
+Jumlah proses (1-10): Time quantum (detik, >= 1): Burst time P1 (detik, 1-60): 
+[SCHEDULER] Membuat 1 proses...
+[SCHEDULER] P1 dibuat (PID 8200, burst 4s) -> READY
+
+[SCHEDULER] Mulai Round-Robin (quantum = 2s)
+
+[SCHEDULER | t= 0.00s] Context switch #1 -> P1 (PID 8200) diserahkan ke kernel
+   [P1 | PID 8200] unit kerja 1/4 selesai
+[SCHEDULER | t= 2.00s] Kernel: quantum habis, P1 PREEMPTED (slice 2002 ms)
+
+[SCHEDULER | t= 2.00s] Context switch #2 -> P1 (PID 8200) diserahkan ke kernel
+   [P1 | PID 8200] unit kerja 2/4 selesai
+   [P1 | PID 8200] unit kerja 3/4 selesai
+   [P1 | PID 8200] unit kerja 4/4 selesai
+   [P1 | PID 8200] >>> SELESAI <<<
+[SCHEDULER | t= 4.01s] Kernel: P1 SELESAI (slice 2007 ms, turnaround 4.01s)
+
+
+---------------- GANTT CHART (quantum = 2s) ----------------
+No   Mulai    Selesai  Proses Hasil        Kernel(ms)
+1    0.00     2.00     P1     PREEMPTED    2002
+2    2.00     4.01     P1     SELESAI      2007
+
+|P1(2.0s)|P1(2.0s)|
+
+================= RINGKASAN EKSEKUSI ================
+Proses PID     Burst(s)  Slice   Response  Waiting   Turnaround
+P1     8200    4         2       0.00      0.01      4.01      
+-----------------------------------------------------
+Total context switch   : 2
+Average turnaround time: 4.01 detik
+Average waiting time   : 0.01 detik
+Average response time  : 0.00 detik
+=====================================================

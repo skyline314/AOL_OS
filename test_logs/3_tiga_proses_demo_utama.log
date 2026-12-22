@@ -1,0 +1,82 @@
+====================================================
+   SIMULASI TIME-SHARING OS (KERNEL SYSCALL #548)
+====================================================
+Jumlah proses (1-10): Time quantum (detik, >= 1): Burst time P1 (detik, 1-60): Burst time P2 (detik, 1-60): Burst time P3 (detik, 1-60): 
+[SCHEDULER] Membuat 3 proses...
+[SCHEDULER] P1 dibuat (PID 8157, burst 5s) -> READY
+[SCHEDULER] P2 dibuat (PID 8158, burst 3s) -> READY
+[SCHEDULER] P3 dibuat (PID 8159, burst 7s) -> READY
+
+[SCHEDULER] Mulai Round-Robin (quantum = 2s)
+
+[SCHEDULER | t= 0.00s] Context switch #1 -> P1 (PID 8157) diserahkan ke kernel
+   [P1 | PID 8157] unit kerja 1/5 selesai
+[SCHEDULER | t= 2.00s] Kernel: quantum habis, P1 PREEMPTED (slice 2001 ms)
+
+[SCHEDULER | t= 2.00s] Context switch #2 -> P2 (PID 8158) diserahkan ke kernel
+   [P2 | PID 8158] unit kerja 1/3 selesai
+   [P2 | PID 8158] unit kerja 2/3 selesai
+[SCHEDULER | t= 4.02s] Kernel: quantum habis, P2 PREEMPTED (slice 2004 ms)
+
+[SCHEDULER | t= 4.02s] Context switch #3 -> P3 (PID 8159) diserahkan ke kernel
+   [P3 | PID 8159] unit kerja 1/7 selesai
+[SCHEDULER | t= 6.02s] Kernel: quantum habis, P3 PREEMPTED (slice 2000 ms)
+
+[SCHEDULER | t= 6.02s] Context switch #4 -> P1 (PID 8157) diserahkan ke kernel
+   [P1 | PID 8157] unit kerja 2/5 selesai
+   [P1 | PID 8157] unit kerja 3/5 selesai
+[SCHEDULER | t= 8.02s] Kernel: quantum habis, P1 PREEMPTED (slice 2001 ms)
+
+[SCHEDULER | t= 8.02s] Context switch #5 -> P2 (PID 8158) diserahkan ke kernel
+   [P2 | PID 8158] unit kerja 3/3 selesai
+   [P2 | PID 8158] >>> SELESAI <<<
+[SCHEDULER | t= 9.02s] Kernel: P2 SELESAI (slice 998 ms, turnaround 9.02s)
+
+[SCHEDULER | t= 9.02s] Context switch #6 -> P3 (PID 8159) diserahkan ke kernel
+   [P3 | PID 8159] unit kerja 2/7 selesai
+   [P3 | PID 8159] unit kerja 3/7 selesai
+[SCHEDULER | t=11.02s] Kernel: quantum habis, P3 PREEMPTED (slice 2000 ms)
+
+[SCHEDULER | t=11.02s] Context switch #7 -> P1 (PID 8157) diserahkan ke kernel
+   [P1 | PID 8157] unit kerja 4/5 selesai
+   [P1 | PID 8157] unit kerja 5/5 selesai
+   [P1 | PID 8157] >>> SELESAI <<<
+[SCHEDULER | t=12.04s] Kernel: P1 SELESAI (slice 1016 ms, turnaround 12.04s)
+
+[SCHEDULER | t=12.04s] Context switch #8 -> P3 (PID 8159) diserahkan ke kernel
+   [P3 | PID 8159] unit kerja 4/7 selesai
+   [P3 | PID 8159] unit kerja 5/7 selesai
+[SCHEDULER | t=14.04s] Kernel: quantum habis, P3 PREEMPTED (slice 2000 ms)
+
+[SCHEDULER | t=14.04s] Context switch #9 -> P3 (PID 8159) diserahkan ke kernel
+   [P3 | PID 8159] unit kerja 6/7 selesai
+   [P3 | PID 8159] unit kerja 7/7 selesai
+   [P3 | PID 8159] >>> SELESAI <<<
+[SCHEDULER | t=15.05s] Kernel: P3 SELESAI (slice 1007 ms, turnaround 15.05s)
+
+
+---------------- GANTT CHART (quantum = 2s) ----------------
+No   Mulai    Selesai  Proses Hasil        Kernel(ms)
+1    0.00     2.00     P1     PREEMPTED    2001
+2    2.00     4.02     P2     PREEMPTED    2004
+3    4.02     6.02     P3     PREEMPTED    2000
+4    6.02     8.02     P1     PREEMPTED    2001
+5    8.02     9.02     P2     SELESAI      998
+6    9.02     11.02    P3     PREEMPTED    2000
+7    11.02    12.04    P1     SELESAI      1016
+8    12.04    14.04    P3     PREEMPTED    2000
+9    14.04    15.05    P3     SELESAI      1007
+
+|P1(2.0s)|P2(2.0s)|P3(2.0s)|P1(2.0s)|P2(1.0s)|P3(2.0s)|P1(1.0s)|P3(2.0s)|P3(1.0s)|
+
+================= RINGKASAN EKSEKUSI ================
+Proses PID     Burst(s)  Slice   Response  Waiting   Turnaround
+P1     8157    5         3       0.00      7.04      12.04     
+P2     8158    3         2       2.00      6.02      9.02      
+P3     8159    7         4       4.02      8.05      15.05     
+-----------------------------------------------------
+Total context switch   : 9
+Average turnaround time: 12.03 detik
+Average waiting time   : 7.03 detik
+Average response time  : 2.01 detik
+=====================================================
