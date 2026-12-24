@@ -17,10 +17,13 @@ Dibuat untuk kernel **7.0.0** di x86-64. Di kernel tanpa syscall ini, program la
 | File | Fungsi |
 |---|---|
 | `timeshare_sim.c` | Scheduler di user space: `fork`, urutan Round-Robin, Gantt chart, statistik |
-| `kernel_changes.patch` | Semua perubahan kernel. Versi syscall di sinilah yang di-build |
-| `sys_timeshare.c` | Salinan sumber syscall supaya gampang dibaca |
-| `Makefile` | Makefile untuk folder `timeshare_sys/` di source kernel (bukan untuk simulator) |
+| `Makefile` | Build simulator (`make`), tes (`make test`), dan zip pengumpulan (`make package`) |
 | `run_tests.sh` | Skenario uji, log disimpan di `test_logs/` |
+| `setup_kernel.sh` | Mengunduh, menambal, mengonfigurasi, build, dan memasang kernel |
+| `kernel/sys_timeshare.c` | Sumber system call. File inilah yang disalin ke source kernel |
+| `kernel/Makefile` | Makefile untuk folder `timeshare_sys/` di source kernel |
+| `kernel/kernel_changes.patch` | Rekaman semua perubahan pada source kernel |
+| `config/` | Config kernel Ubuntu 7.0.0 |
 
 ## Cara kerja satu time slice
 
@@ -69,21 +72,18 @@ Child bekerja berdasarkan *CPU time*, sedangkan quantum diukur dalam *wall time*
 
 Karena itu, kalau sisa burst sudah muat dalam satu quantum, scheduler meminta `quantum + 1`. Proses tetap exit begitu pekerjaannya selesai, dan syscall langsung kembali. Di `dmesg`, slice terakhir akan tertulis dengan quantum yang lebih besar 1 detik.
 
+> **Catatan video demo:** video direkam sebelum perbaikan slice terakhir (`quantum + 1`), sehingga semua baris `dmesg` di video menunjukkan `quantum 2s`. Pada kode yang dikumpulkan, slice terakhir tiap proses tertulis `quantum 3s`. Perbaikan ini mencegah slice tambahan ketika burst kelipatan quantum. Demo dengan burst 5, 3, dan 7 tetap menghasilkan 9 context switch pada kedua versi.
+
 ## Build kernel
 
-Jalankan di VM, dan ambil snapshot dulu. Dari folder source kernel 7.0.0:
+Jalankan di VM Ubuntu 26.04 sebagai user biasa, dan ambil snapshot dulu. Siapkan ruang disk kosong minimal 30 GB dan aktifkan entri `deb-src`.
 
 ```bash
-patch -p1 < /path/ke/kernel_changes.patch
-cp /boot/config-$(uname -r) .config
-scripts/config --set-str LOCALVERSION "-timeshare"
-scripts/config --disable SYSTEM_TRUSTED_KEYS --disable SYSTEM_REVOCATION_KEYS
-make olddefconfig
-make -j$(nproc)
-sudo make modules_install
-sudo make install
+./setup_kernel.sh
 sudo reboot
 ```
+
+Tahapnya bisa dijalankan satu per satu: `deps`, `fetch`, `patch`, `config`, `build`, `install` (contoh: `./setup_kernel.sh build`).
 
 Setelah reboot, cek versinya:
 
@@ -91,10 +91,12 @@ Setelah reboot, cek versinya:
 uname -r    # 7.0.0-timeshare
 ```
 
+Kalau gagal boot, pilih `7.0.0-14-generic` lewat *Advanced options for Ubuntu* di GRUB.
+
 ## Menjalankan simulator
 
 ```bash
-gcc -Wall -Wextra -O2 -o timeshare_sim timeshare_sim.c
+make
 ./timeshare_sim
 ```
 
@@ -113,7 +115,7 @@ sudo dmesg | grep KERNEL-TS
 Compile ulang dulu, baru jalankan tesnya:
 
 ```bash
-gcc -Wall -Wextra -O2 -o timeshare_sim timeshare_sim.c
+make clean && make
 ./run_tests.sh
 ```
 
@@ -123,6 +125,5 @@ gcc -Wall -Wextra -O2 -o timeshare_sim timeshare_sim.c
 | Burst lebih kecil dari quantum | 3 | 1 | 1 |
 | Tiga proses (demo utama) | 2 | 5, 3, 7 | 9 |
 | Burst kelipatan quantum | 2 | 4 | 2 |
-| Dua proses, quantum 1 | 1 | 2, 3 | 5 |
 
 Script juga mencocokkan jumlah `DISPATCH` di `dmesg` dengan jumlah context switch. Kalau `dmesg` tidak bisa dibaca, pengecekan ini dilewati dan output menampilkan `dmesg dispatch=-1`.
