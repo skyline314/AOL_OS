@@ -2,6 +2,8 @@
 
 AOL Case Study, Operating Systems (COMP6697001)
 
+Link Video : https://drive.google.com/file/d/1z7n6nX8x-iHexS2sgZgbDqP3WIfC8nrn/view?usp=sharing
+
 Kelompok 4 
 - Agnes Gonxha Febriane Sukma - 2802539766
 - Andreas Calvin Hartono - 2802550075
