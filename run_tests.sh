@@ -47,7 +47,7 @@ run_case() {
 run_case 1_burst_lebih_besar_dari_q   2  1 2 3          # 3s, q=2: PREEMPT lalu COMPLETE
 run_case 2_burst_lebih_kecil_dari_q   1  1 3 1          # 1s, q=3: COMPLETE di slice pertama
 run_case 3_tiga_proses_demo_utama     9  3 2 5 3 7      # P1=5 P2=3 P3=7, q=2
-run_case 4_batas_kelipatan_quantum  any  1 2 4          # burst 4, q=2: kasus tepi
+run_case 4_batas_kelipatan_quantum    2  1 2 4          # burst 4, q=2: kasus tepi
 
 echo; echo "HASIL: $PASS lulus, $FAIL gagal"
 echo "--- 15 baris terakhir log kernel ---"; (sudo -n dmesg 2>/dev/null || dmesg 2>/dev/null) | grep 'KERNEL-TS' | tail -n 15
