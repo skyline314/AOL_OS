@@ -126,8 +126,8 @@
 +	/* 2. siapkan wait queue + hrtimer sebesar quantum */
 +	init_waitqueue_head(&ctx.wq);
 +	atomic_set(&ctx.expired, 0);
-+	hrtimer_init(&ctx.timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
-+	ctx.timer.function = ts_hrtimer_callback;
++	hrtimer_setup(&ctx.timer, ts_hrtimer_callback,
++              CLOCK_MONOTONIC, HRTIMER_MODE_REL);
 +
 +	pr_info("[KERNEL-TS] DISPATCH P%d (PID %d) | quantum %ds\n",
 +		proc_id, target_pid, quantum_sec);
