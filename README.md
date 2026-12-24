@@ -2,6 +2,12 @@
 
 AOL Case Study, Operating Systems (COMP6697001)
 
+Kelompok 4 
+- Agnes Gonxha Febriane Sukma - 2802539766
+- Andreas Calvin Hartono - 2802550075
+- Bioline Alexandri Hendra Santosa - 2802540212
+- Kenny Wijaya - 28025385630
+
 Program ini menjalankan Round-Robin di Linux. Giliran proses diatur di user space, tetapi setiap time slice dieksekusi oleh kernel lewat system call buatan sendiri, `timeshare_dispatch` (nomor 548). Di dalamnya, sebuah `hrtimer` menghitung quantum, lalu `SIGCONT` dan `SIGSTOP` menjalankan dan menghentikan proses.
 
 Dibuat untuk kernel **7.0.0** di x86-64. Di kernel tanpa syscall ini, program langsung berhenti dengan pesan `ENOSYS`.
